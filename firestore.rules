@@ -1,0 +1,193 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isValidLanguage(code) {
+      return code is string && code in ['en', 'es', 'fr', 'hi', 'ja', 'zh', 'ar', 'de', 'pt', 'it'];
+    }
+    function isValidTimestamp(value) {
+      return value is timestamp && value <= request.time;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             isValidLanguage(data.preferredLanguage) &&
+             data.musicEnabled is bool &&
+             data.musicVolume is number && data.musicVolume >= 0.0 && data.musicVolume <= 1.0 &&
+             data.autoZoneMusic is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBookingBagItem(data, categoryId) {
+      return data.categoryId is string && data.categoryId == categoryId && data.categoryId.size() <= 64 &&
+             data.adultCount is int && data.adultCount >= 0 && data.adultCount <= 20 &&
+             data.childCount is int && data.childCount >= 0 && data.childCount <= 20 &&
+             data.familyCount is int && data.familyCount >= 0 && data.familyCount <= 10 &&
+             (data.adultCount + data.childCount + data.familyCount) >= 1 &&
+             data.visitDate is string && data.visitDate.size() >= 8 && data.visitDate.size() <= 32 &&
+             data.sampleUnitPriceCents is int && data.sampleUnitPriceCents >= 0 && data.sampleUnitPriceCents <= 500000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBookedPass(data) {
+      return data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 64 &&
+             data.passCode is string && data.passCode.size() >= 4 && data.passCode.size() <= 48 &&
+             data.visitDate is string && data.visitDate.size() >= 8 && data.visitDate.size() <= 32 &&
+             data.adultCount is int && data.adultCount >= 0 && data.adultCount <= 20 &&
+             data.childCount is int && data.childCount >= 0 && data.childCount <= 20 &&
+             data.familyCount is int && data.familyCount >= 0 && data.familyCount <= 10 &&
+             (data.adultCount + data.childCount + data.familyCount) >= 1 &&
+             data.gateName is string && data.gateName.size() >= 1 && data.gateName.size() <= 80 &&
+             data.sampleValueCents is int && data.sampleValueCents >= 0 && data.sampleValueCents <= 1000000 &&
+             data.guestName is string && data.guestName.size() >= 1 && data.guestName.size() <= 100 &&
+             data.bookedVia is string && data.bookedVia in ['touch', 'voice'] &&
+             data.status is string && data.status in ['ACTIVE', 'USED', 'CANCELLED'] &&
+             isValidTimestamp(data.bookedAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBookingReceipt(data) {
+      return data.receiptCode is string && data.receiptCode.size() >= 4 && data.receiptCode.size() <= 48 &&
+             data.guestName is string && data.guestName.size() >= 1 && data.guestName.size() <= 100 &&
+             data.visitDate is string && data.visitDate.size() >= 8 && data.visitDate.size() <= 32 &&
+             data.categorySummary is string && data.categorySummary.size() >= 1 && data.categorySummary.size() <= 400 &&
+             data.categoryIds is list && data.categoryIds.size() >= 1 && data.categoryIds.size() <= 20 &&
+             data.categoryIds[0] is string &&
+             data.totalTickets is int && data.totalTickets >= 1 && data.totalTickets <= 200 &&
+             data.sampleSubtotalCents is int && data.sampleSubtotalCents >= 0 && data.sampleSubtotalCents <= 5000000 &&
+             data.amountDueCents is int && data.amountDueCents == 0 &&
+             data.bookingMode is string && data.bookingMode == 'complimentary_demo' &&
+             data.bookedVia is string && data.bookedVia in ['touch', 'voice'] &&
+             data.status is string && data.status in ['CONFIRMED', 'CANCELLED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTrackedAnimal(data, animalId) {
+      return data.animalId is string && data.animalId == animalId && data.animalId.size() <= 64 &&
+             data.zoneId is string && data.zoneId.size() >= 1 && data.zoneId.size() <= 64 &&
+             data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 64 &&
+             isValidTimestamp(data.pinnedAt);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'preferredLanguage', 'musicEnabled', 'musicVolume', 'autoZoneMusic', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'preferredLanguage', 'musicEnabled', 'musicVolume', 'autoZoneMusic', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoUrl', 'preferredLanguage', 'musicEnabled', 'musicVolume', 'autoZoneMusic', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /cart/{categoryId} {
+        allow get: if isOwner(userId) && isValidId(categoryId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(categoryId) &&
+                         incoming().keys().hasAll(['categoryId', 'adultCount', 'childCount', 'familyCount', 'visitDate', 'sampleUnitPriceCents', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['categoryId', 'adultCount', 'childCount', 'familyCount', 'visitDate', 'sampleUnitPriceCents', 'createdAt', 'updatedAt']) &&
+                         isValidBookingBagItem(incoming(), categoryId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(categoryId) &&
+                         isValidBookingBagItem(incoming(), categoryId) &&
+                         incoming().categoryId == existing().categoryId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['adultCount', 'childCount', 'familyCount', 'visitDate', 'sampleUnitPriceCents', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(categoryId);
+      }
+
+      match /passes/{passId} {
+        allow get: if isOwner(userId) && isValidId(passId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(passId) &&
+                         incoming().keys().hasAll(['categoryId', 'passCode', 'visitDate', 'adultCount', 'childCount', 'familyCount', 'gateName', 'sampleValueCents', 'guestName', 'bookedVia', 'status', 'bookedAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['categoryId', 'passCode', 'visitDate', 'adultCount', 'childCount', 'familyCount', 'gateName', 'sampleValueCents', 'guestName', 'bookedVia', 'status', 'bookedAt', 'updatedAt']) &&
+                         isValidBookedPass(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(passId) &&
+                         isValidBookedPass(incoming()) &&
+                         existing().status != 'CANCELLED' &&
+                         incoming().categoryId == existing().categoryId &&
+                         incoming().passCode == existing().passCode &&
+                         incoming().guestName == existing().guestName &&
+                         incoming().bookedVia == existing().bookedVia &&
+                         incoming().bookedAt == existing().bookedAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'visitDate', 'adultCount', 'childCount', 'familyCount', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(passId);
+      }
+
+      match /orders/{orderId} {
+        allow get: if isOwner(userId) && isValidId(orderId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(orderId) &&
+                         incoming().keys().hasAll(['receiptCode', 'guestName', 'visitDate', 'categorySummary', 'categoryIds', 'totalTickets', 'sampleSubtotalCents', 'amountDueCents', 'bookingMode', 'bookedVia', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['receiptCode', 'guestName', 'visitDate', 'categorySummary', 'categoryIds', 'totalTickets', 'sampleSubtotalCents', 'amountDueCents', 'bookingMode', 'bookedVia', 'status', 'createdAt', 'updatedAt']) &&
+                         isValidBookingReceipt(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(orderId) &&
+                         isValidBookingReceipt(incoming()) &&
+                         existing().status != 'CANCELLED' &&
+                         incoming().receiptCode == existing().receiptCode &&
+                         incoming().guestName == existing().guestName &&
+                         incoming().amountDueCents == existing().amountDueCents &&
+                         incoming().bookingMode == existing().bookingMode &&
+                         incoming().bookedVia == existing().bookedVia &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(orderId);
+      }
+
+      match /trackedAnimals/{animalId} {
+        allow get: if isOwner(userId) && isValidId(animalId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(animalId) &&
+                         incoming().keys().hasAll(['animalId', 'zoneId', 'categoryId', 'pinnedAt']) &&
+                         incoming().keys().hasOnly(['animalId', 'zoneId', 'categoryId', 'pinnedAt']) &&
+                         isValidTrackedAnimal(incoming(), animalId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(animalId);
+      }
+    }
+  }
+}

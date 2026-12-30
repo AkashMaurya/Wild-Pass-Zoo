@@ -1,0 +1,117 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Signed-in visitor preferences and profile settings for WildPass Zoo.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user." },
+        "displayName": { "type": "string", "description": "Guest display name." },
+        "email": { "type": "string", "description": "Optional guest email address (owner-private)." },
+        "photoUrl": { "type": "string", "description": "Optional Google avatar URL." },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["en", "es", "fr", "hi", "ja", "zh", "ar", "de", "pt", "it"]
+        },
+        "musicEnabled": { "type": "boolean" },
+        "musicVolume": { "type": "number" },
+        "autoZoneMusic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client sends FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client sends FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "preferredLanguage", "musicEnabled", "musicVolume", "autoZoneMusic", "createdAt", "updatedAt"]
+    },
+    "BookingBagItem": {
+      "title": "BookingBagItem",
+      "description": "Free simulated ticket pass item queued in a user's booking bag.",
+      "type": "object",
+      "properties": {
+        "categoryId": { "type": "string" },
+        "adultCount": { "type": "integer" },
+        "childCount": { "type": "integer" },
+        "familyCount": { "type": "integer" },
+        "visitDate": { "type": "string" },
+        "sampleUnitPriceCents": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client sends FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client sends FieldValue.serverTimestamp()." }
+      },
+      "required": ["categoryId", "adultCount", "childCount", "familyCount", "visitDate", "sampleUnitPriceCents", "createdAt", "updatedAt"]
+    },
+    "BookedPass": {
+      "title": "BookedPass",
+      "description": "Digital E-Ticket safari pass booked via the complimentary demo flow.",
+      "type": "object",
+      "properties": {
+        "categoryId": { "type": "string" },
+        "passCode": { "type": "string" },
+        "visitDate": { "type": "string" },
+        "adultCount": { "type": "integer" },
+        "childCount": { "type": "integer" },
+        "familyCount": { "type": "integer" },
+        "gateName": { "type": "string" },
+        "sampleValueCents": { "type": "integer" },
+        "guestName": { "type": "string" },
+        "bookedVia": { "type": "string", "enum": ["touch", "voice"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "USED", "CANCELLED"] },
+        "bookedAt": { "type": "string", "format": "date-time", "description": "Client sends FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client sends FieldValue.serverTimestamp()." }
+      },
+      "required": ["categoryId", "passCode", "visitDate", "adultCount", "childCount", "familyCount", "gateName", "sampleValueCents", "guestName", "bookedVia", "status", "bookedAt", "updatedAt"]
+    },
+    "BookingReceipt": {
+      "title": "BookingReceipt",
+      "description": "Complimentary demo booking confirmation receipt ($0.00 due).",
+      "type": "object",
+      "properties": {
+        "receiptCode": { "type": "string" },
+        "guestName": { "type": "string" },
+        "visitDate": { "type": "string" },
+        "categorySummary": { "type": "string" },
+        "categoryIds": { "type": "array" },
+        "totalTickets": { "type": "integer" },
+        "sampleSubtotalCents": { "type": "integer" },
+        "amountDueCents": { "type": "integer" },
+        "bookingMode": { "type": "string", "enum": ["complimentary_demo"] },
+        "bookedVia": { "type": "string", "enum": ["touch", "voice"] },
+        "status": { "type": "string", "enum": ["CONFIRMED", "CANCELLED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client sends FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client sends FieldValue.serverTimestamp()." }
+      },
+      "required": ["receiptCode", "guestName", "visitDate", "categorySummary", "categoryIds", "totalTickets", "sampleSubtotalCents", "amountDueCents", "bookingMode", "bookedVia", "status", "createdAt", "updatedAt"]
+    },
+    "TrackedAnimal": {
+      "title": "TrackedAnimal",
+      "description": "User-pinned animal for quick tracking on the live park map.",
+      "type": "object",
+      "properties": {
+        "animalId": { "type": "string" },
+        "zoneId": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "pinnedAt": { "type": "string", "format": "date-time", "description": "Client sends FieldValue.serverTimestamp()." }
+      },
+      "required": ["animalId", "zoneId", "categoryId", "pinnedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile and app preferences."
+    },
+    "/users/{userId}/cart/{categoryId}": {
+      "schema": { "$ref": "#/entities/BookingBagItem" },
+      "description": "Owner-only booking bag items."
+    },
+    "/users/{userId}/passes/{passId}": {
+      "schema": { "$ref": "#/entities/BookedPass" },
+      "description": "Owner-only booked E-Ticket category passes."
+    },
+    "/users/{userId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/BookingReceipt" },
+      "description": "Owner-only complimentary demo booking receipts."
+    },
+    "/users/{userId}/trackedAnimals/{animalId}": {
+      "schema": { "$ref": "#/entities/TrackedAnimal" },
+      "description": "Owner-only pinned live-tracked animals."
+    }
+  }
+}

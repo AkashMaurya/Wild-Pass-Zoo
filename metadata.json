@@ -1,0 +1,6 @@
+{
+  "name": "WildPass Zoo",
+  "description": "Free multilingual safari zoo companion with voice search and booking, dynamic zone background music, interactive live animal tracking map, and Google-synced E-tickets.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
